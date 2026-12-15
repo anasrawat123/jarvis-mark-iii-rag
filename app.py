@@ -308,7 +308,44 @@ def render_nexus():
         border-color: #22d3ee !important;
         box-shadow: 0 14px 34px rgba(34, 211, 238, 0.16) !important;
     }
-    </style>
+    
+
+    @keyframes hudRise {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    @keyframes hudGlow {
+        0%, 100% {
+            box-shadow: 0 0 22px rgba(14, 165, 233, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        50% {
+            box-shadow: 0 0 34px rgba(34, 211, 238, 0.25), inset 0 1px 0 rgba(125, 211, 252, 0.16);
+        }
+    }
+    .hud-banner {
+        animation: hudRise 0.45s ease-out both, hudGlow 4.5s ease-in-out infinite;
+    }
+    .panel, [data-testid="stMetric"] {
+        animation: hudRise 0.5s ease-out both;
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .panel:hover {
+        transform: translateY(-2px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .hud-banner, .panel, [data-testid="stMetric"] {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+    
+</style>
     """, unsafe_allow_html=True)
 
     st.markdown("""
