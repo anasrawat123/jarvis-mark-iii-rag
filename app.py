@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import date, datetime
 
 import streamlit as st
+from ultron_agent import run_ultron_agent
 from voice_engine import transcribe_audio_bytes, parse_voice_intent, speak_jarvis
 from rag_engine import load_documents_from_folder, answer_with_citations
 
@@ -225,6 +226,37 @@ def render_nexus():
     [data-testid="stSidebar"]{background:#080c18;border-right:1px solid #1d3159}.block-container{max-width:1450px;padding:1.5rem 2.5rem 3rem}h1,h2,h3{color:#f6f8ff!important}.stMetric{background:#101827;border:1px solid #1b3158;border-radius:14px;padding:1rem}.stMetric label{color:#91a1c7!important}.stMetric [data-testid="stMetricValue"]{color:#eff6ff}.stButton>button{border-radius:9px;font-weight:700}.stButton>button[kind="primary"]{background:linear-gradient(90deg,#163eea,#16a4e7);border:0}.stTextInput input,.stTextArea textarea,.stSelectbox [data-baseweb="select"]>div{background:#0b1221!important;border-color:#243c6b!important;color:#eef4ff!important}.nexus-logo{font-size:1.65rem;font-weight:800}.nexus-logo span{color:#4ea6ff}.eyebrow{color:#6698ff;font-weight:700;font-size:.75rem;letter-spacing:.14em}.heading{font-size:2rem;font-weight:780;margin:.15rem 0}.sub{color:#8fa1c5}.panel{background:linear-gradient(145deg,rgba(15,24,42,.95),rgba(9,14,27,.95));border:1px solid #1b3158;border-radius:16px;padding:1rem 1.15rem}.blue{color:#5ca9ff}.task-row{padding:.72rem 0;border-bottom:1px solid #152746}.task-row:last-child{border:0}.pill{display:inline-block;border-radius:999px;background:#102b62;color:#7eb9ff;padding:.18rem .5rem;font-size:.72rem;font-weight:700;margin-right:.3rem}.danger{color:#ff7e97}.ok{color:#54dfb1}</style>
     """, unsafe_allow_html=True)
 
+    st.markdown("#### ⚡ U.L.T.R.O.N. Autonomous Command Directive")
+    u_col1, u_col2 = st.columns([4, 1])
+    with u_col1:
+        ultron_prompt = st.text_input(
+            "Give Ultron a goal or command",
+            placeholder="e.g. Break down my DSA exam prep into 4 tasks | Check system vitals | Open Calculator | Search my notes for pointers",
+            label_visibility="collapsed",
+            key="ultron_directive_input",
+        )
+    with u_col2:
+        exec_ultron = st.button("Execute ⚡", use_container_width=True, type="primary")
+
+    if exec_ultron and ultron_prompt.strip():
+        def _rag_bridge(q: str) -> str:
+            try:
+                from rag_engine import answer_with_rag
+                res = answer_with_rag(q)
+                return res.get("answer", str(res))
+            except Exception as e:
+                return f"RAG lookup fallback: {e}"
+
+        with st.spinner("U.L.T.R.O.N. reasoning & selecting tool..."):
+            u_res = run_ultron_agent(ultron_prompt.strip(), add_task, _rag_bridge)
+        st.session_state["ultron_last_result"] = u_res
+
+    if "ultron_last_result" in st.session_state:
+        u_last = st.session_state["ultron_last_result"]
+        st.info(f"**Thought:** {u_last['thought']}  |  **Tool Executed:** `{u_last['tool']}`")
+        st.success(u_last["output"])
+
+
     st.markdown("""
     <style>
     .panel {background:linear-gradient(145deg,rgba(26,42,77,.94),rgba(7,12,28,.96))!important;border-color:rgba(91,159,255,.44)!important;box-shadow:16px 20px 38px rgba(0,0,0,.36),inset 1px 1px rgba(255,255,255,.07)!important;transform:perspective(900px) rotateX(1deg);transition:transform .22s ease,border-color .22s ease}
@@ -276,12 +308,12 @@ def render_nexus():
     }
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #070c1a 0%, #050811 100%) !important;
-        border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
+        border-right: 1px solid rgba(255, 77, 109, 0.25) !important;
     }
     .hud-banner {
         background: linear-gradient(135deg, rgba(10, 22, 46, 0.92), rgba(7, 13, 28, 0.95));
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        box-shadow: 0 0 28px rgba(14, 165, 233, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 77, 109, 0.35);
+        box-shadow: 0 0 28px rgba(225, 29, 72, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         border-radius: 18px;
         padding: 1.15rem 1.4rem;
         margin-bottom: 1.1rem;
@@ -291,22 +323,22 @@ def render_nexus():
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 0.72rem;
         letter-spacing: 0.14em;
-        color: #38bdf8;
-        background: rgba(14, 165, 233, 0.12);
-        border: 1px solid rgba(56, 189, 248, 0.3);
+        color: #ff4d6d;
+        background: rgba(225, 29, 72, 0.12);
+        border: 1px solid rgba(255, 77, 109, 0.3);
         padding: 0.2rem 0.6rem;
         border-radius: 999px;
         margin-bottom: 0.45rem;
     }
     .panel {
         background: linear-gradient(145deg, rgba(13, 25, 49, 0.92), rgba(6, 11, 24, 0.96)) !important;
-        border: 1px solid rgba(56, 189, 248, 0.32) !important;
+        border: 1px solid rgba(255, 77, 109, 0.32) !important;
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(125, 211, 252, 0.12) !important;
         border-radius: 16px !important;
     }
     .panel:hover {
-        border-color: #22d3ee !important;
-        box-shadow: 0 14px 34px rgba(34, 211, 238, 0.16) !important;
+        border-color: #ff2a55 !important;
+        box-shadow: 0 14px 34px rgba(255, 42, 85, 0.16) !important;
     }
     
 
@@ -322,10 +354,10 @@ def render_nexus():
     }
     @keyframes hudGlow {
         0%, 100% {
-            box-shadow: 0 0 22px rgba(14, 165, 233, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 22px rgba(225, 29, 72, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         }
         50% {
-            box-shadow: 0 0 34px rgba(34, 211, 238, 0.25), inset 0 1px 0 rgba(125, 211, 252, 0.16);
+            box-shadow: 0 0 34px rgba(255, 42, 85, 0.25), inset 0 1px 0 rgba(125, 211, 252, 0.16);
         }
     }
     .hud-banner {
