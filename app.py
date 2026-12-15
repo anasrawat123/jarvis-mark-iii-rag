@@ -253,8 +253,42 @@ def render_nexus():
 
     if "ultron_last_result" in st.session_state:
         u_last = st.session_state["ultron_last_result"]
-        st.info(f"**Thought:** {u_last['thought']}  |  **Tool Executed:** `{u_last['tool']}`")
         st.success(u_last["output"])
+        v_col1, v_col2 = st.columns([1, 4])
+        with v_col1:
+            if st.button("🔊 Speak Response", key="ultron_tts_btn", use_container_width=True):
+                speak_jarvis(u_last["output"])
+        with st.expander("🧠 Multi-Step Execution Trace & Memory", expanded=True):
+            for tr in u_last.get("trace", []):
+                st.markdown(f"**Step {tr['step']} · `{tr['tool']}`** — _{tr['thought']}_")
+                st.caption(tr["observation"])
+
+    with st.expander("📥 Quick Ingest Files into Knowledge Base (`study_docs/`)", expanded=False):
+        uploaded_files = st.file_uploader(
+            "Drop .md, .txt, .py, .c, .cpp, or .pdf files to feed Ultron's Hybrid RAG",
+            type=["md", "txt", "py", "c", "cpp", "pdf"],
+            accept_multiple_files=True,
+            key="ultron_doc_uploader",
+        )
+        if uploaded_files and st.button("Save & Index Files ⚡", key="ultron_save_docs_btn"):
+            docs_dir = Path("study_docs")
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            saved_names = []
+            for uf in uploaded_files:
+                dest = docs_dir / uf.name
+                if uf.name.lower().endswith(".pdf"):
+                    try:
+                        import pypdf
+                        reader = pypdf.PdfReader(uf)
+                        extracted = "\n\n".join(page.extract_text() or "" for page in reader.pages)
+                        dest = docs_dir / f"{Path(uf.name).stem}.txt"
+                        dest.write_text(extracted, encoding="utf-8")
+                    except Exception:
+                        dest.write_bytes(uf.getvalue())
+                else:
+                    dest.write_bytes(uf.getvalue())
+                saved_names.append(dest.name)
+            st.success(f"Ingested {len(saved_names)} file(s): {', '.join(saved_names)}")
 
 
     st.markdown("""
@@ -290,7 +324,16 @@ def render_nexus():
                         st.rerun()
                     else:
                         st.session_state["voice_rag_question"] = intent["question"]
-                        st.toast("Voice query captured! Open 📚 RAG Lab.", icon="🧠")
+                        def _voice_rag_bridge(q: str) -> str:
+                            try:
+                                from rag_engine import answer_with_rag
+                                return answer_with_rag(q).get("answer", "")
+                            except Exception as e:
+                                return str(e)
+                        v_res = run_ultron_agent(transcript, add_task, _voice_rag_bridge)
+                        st.session_state["ultron_last_result"] = v_res
+                        speak_jarvis(v_res["output"])
+                        st.toast("U.L.T.R.O.N. executed voice directive!", icon="⚡")
         st.divider()
         st.caption("SYSTEM STATUS")
         st.success("Local database online")
