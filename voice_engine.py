@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Tuple
@@ -41,8 +43,26 @@ def parse_voice_intent(transcript: str) -> dict:
                     priority = p.capitalize()
             return {"action": "add_task", "title": task_body, "priority": priority}
 
-    for prefix in ("ask ", "search ", "explain ", "what is ", "how "):
+    for prefix in ("ask ", "search ", "explain ", "what is ", "how ", "why "):
         if lower.startswith(prefix):
             return {"action": "rag_query", "question": cleaned}
 
     return {"action": "add_task", "title": cleaned, "priority": "Medium"}
+
+
+def speak_jarvis(text: str, rate: int = 195) -> Tuple[bool, str | None]:
+    """Free local text-to-speech on macOS using built-in `say` command."""
+    clean_text = " ".join(text.replace("*", "").replace("#", "").split())[:450]
+    if not clean_text:
+        return False, "Bolne ke liye text khali hai."
+    if shutil.which("say") is None:
+        return False, "macOS `say` voice engine nahi mila."
+    try:
+        subprocess.Popen(
+            ["say", "-r", str(rate), clean_text],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return True, None
+    except Exception as exc:
+        return False, f"TTS error: {exc}"

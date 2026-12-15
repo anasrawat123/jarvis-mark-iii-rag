@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import date, datetime
 
 import streamlit as st
-from voice_engine import transcribe_audio_bytes, parse_voice_intent
+from voice_engine import transcribe_audio_bytes, parse_voice_intent, speak_jarvis
 from rag_engine import load_documents_from_folder, answer_with_citations
 
 # ---------------- CONFIGURATION ----------------
@@ -264,9 +264,57 @@ def render_nexus():
         st.success("Local database online")
         st.caption("Your data stays on this computer.")
 
-    st.markdown('<div class="eyebrow">PERSONAL PRODUCTIVITY OS · ONLINE</div>', unsafe_allow_html=True)
+    st.markdown('
+    <style>
+    .stApp {
+        background:
+            radial-gradient(circle at 10% 10%, rgba(16, 185, 255, 0.16), transparent 34rem),
+            radial-gradient(circle at 90% 12%, rgba(0, 245, 212, 0.13), transparent 30rem),
+            radial-gradient(circle at 50% 100%, rgba(79, 70, 229, 0.14), transparent 38rem),
+            #050811 !important;
+        color: #eef6ff !important;
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #070c1a 0%, #050811 100%) !important;
+        border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
+    }
+    .hud-banner {
+        background: linear-gradient(135deg, rgba(10, 22, 46, 0.92), rgba(7, 13, 28, 0.95));
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        box-shadow: 0 0 28px rgba(14, 165, 233, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        border-radius: 18px;
+        padding: 1.15rem 1.4rem;
+        margin-bottom: 1.1rem;
+    }
+    .hud-tag {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.14em;
+        color: #38bdf8;
+        background: rgba(14, 165, 233, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        margin-bottom: 0.45rem;
+    }
+    .panel {
+        background: linear-gradient(145deg, rgba(13, 25, 49, 0.92), rgba(6, 11, 24, 0.96)) !important;
+        border: 1px solid rgba(56, 189, 248, 0.32) !important;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(125, 211, 252, 0.12) !important;
+        border-radius: 16px !important;
+    }
+    .panel:hover {
+        border-color: #22d3ee !important;
+        box-shadow: 0 14px 34px rgba(34, 211, 238, 0.16) !important;
+    }
+    </style>
+
+    <div class="hud-banner">
+    <div class="hud-tag">J.A.R.V.I.S. MARK IV · LOCAL NEURAL HUD</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="heading">Welcome back, <span class="blue">Builder</span></div>', unsafe_allow_html=True)
-    st.markdown('<div class="sub">Convert your intentions into focused, measurable progress.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub">Convert your intentions into focused, measurable progress — 100% offline & free.</div>
+    </div>', unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
 
     with st.expander("＋ Quick capture a task", expanded=False):
@@ -421,6 +469,14 @@ def render_nexus():
             )
             st.markdown("### Answer")
             st.write(result["answer"])
+            tts_col1, tts_col2 = st.columns([1, 3])
+            with tts_col1:
+                if st.button("🔊 Speak Answer", use_container_width=True):
+                    ok, tts_err = speak_jarvis(result["answer"])
+                    if ok:
+                        st.toast("J.A.R.V.I.S. speaking...", icon="🔊")
+                    elif tts_err:
+                        st.warning(tts_err)
 
             if result["citations"]:
                 st.markdown("### Sources & Chunk Inspector")
