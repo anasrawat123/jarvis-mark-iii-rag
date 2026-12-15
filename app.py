@@ -264,7 +264,7 @@ def render_nexus():
         st.success("Local database online")
         st.caption("Your data stays on this computer.")
 
-    st.markdown('
+    st.markdown("""
     <style>
     .stApp {
         background:
@@ -309,12 +309,15 @@ def render_nexus():
         box-shadow: 0 14px 34px rgba(34, 211, 238, 0.16) !important;
     }
     </style>
+    """, unsafe_allow_html=True)
 
+    st.markdown("""
     <div class="hud-banner">
     <div class="hud-tag">J.A.R.V.I.S. MARK IV · LOCAL NEURAL HUD</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="heading">Welcome back, <span class="blue">Builder</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="sub">Convert your intentions into focused, measurable progress — 100% offline & free.</div>
-    </div>', unsafe_allow_html=True)
+    </div>
+    """, unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
 
     with st.expander("＋ Quick capture a task", expanded=False):
