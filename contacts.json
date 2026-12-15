@@ -1,0 +1,5 @@
+{
+  "mom": {"name": "Mom", "phone": "+919876543210", "role": "family"},
+  "rahul": {"name": "Rahul (Lab Partner)", "phone": "+919811112222", "role": "teammate"},
+  "mentor": {"name": "Project Mentor", "phone": "+919822223333", "role": "faculty"}
+}

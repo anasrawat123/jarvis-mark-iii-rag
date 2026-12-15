@@ -154,6 +154,59 @@ def save_note_to_docs(payload: str, docs_dir: str = "study_docs") -> str:
     return f"Saved note to {target}"
 
 
+
+def place_urgent_call(target_and_reason: str, contacts_file: str = "contacts.json") -> str:
+    """
+    Autonomous urgent call tool.
+    Input format: 'contact_key_or_number :: urgent message'
+    Uses Twilio AI Voice if credentials exist in env, otherwise falls back to macOS tel:// / facetime-audio://.
+    """
+    import os
+    if "::" in target_and_reason:
+        raw_target, reason = [x.strip() for x in target_and_reason.split("::", 1)]
+    else:
+        raw_target, reason = target_and_reason.strip(), "Urgent directive triggered by U.L.T.R.O.N."
+
+    phone = raw_target
+    display_name = raw_target
+    c_path = Path(contacts_file)
+    if c_path.exists():
+        try:
+            contacts = json.loads(c_path.read_text(encoding="utf-8"))
+            match = contacts.get(raw_target.lower())
+            if not match:
+                for k, v in contacts.items():
+                    if raw_target.lower() in v.get("name", "").lower():
+                        match = v
+                        break
+            if match:
+                phone = match["phone"]
+                display_name = match["name"]
+        except Exception:
+            pass
+
+    sid = os.environ.get("TWILIO_ACCOUNT_SID")
+    token = os.environ.get("TWILIO_AUTH_TOKEN")
+    from_num = os.environ.get("TWILIO_FROM_NUMBER")
+
+    if sid and token and from_num:
+        try:
+            from twilio.rest import Client
+            client = Client(sid, token)
+            twiml_msg = f"<Response><Say voice='alice'>Urgent alert from Ultron. {reason}</Say></Response>"
+            call = client.calls.create(to=phone, from_=from_num, twiml=twiml_msg, time_limit=60)
+            return f"Automated Twilio AI voice call placed to {display_name} ({phone}) | SID: {call.sid} | Reason: {reason}"
+        except Exception as exc:
+            return f"Twilio call failed ({exc}); check credentials."
+
+    # Free local macOS continuity / FaceTime audio fallback
+    try:
+        subprocess.Popen(["open", f"facetime-audio://{phone}"])
+        return f"Initiated local macOS audio call to {display_name} ({phone}) | Reason: {reason}"
+    except Exception as exc:
+        return f"Local call trigger failed: {exc}"
+
+
 def run_ultron_agent(
     user_goal: str,
     add_task_fn: Callable[..., Any],
