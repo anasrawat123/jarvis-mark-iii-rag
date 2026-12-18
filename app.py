@@ -6,7 +6,9 @@ from datetime import date, datetime
 import streamlit as st
 from ultron_agent import run_ultron_agent
 from voice_engine import transcribe_audio_bytes, parse_voice_intent, speak_jarvis
+import csv, io
 from rag_engine import load_documents_from_folder, answer_with_citations
+from log_parser import parse_entry
 
 # ---------------- CONFIGURATION ----------------
 
@@ -148,6 +150,10 @@ def setup_focus_database():
         columns = {row[1] for row in conn.execute("PRAGMA table_info(focus_sessions)")}
         if "subject" not in columns:
             conn.execute("ALTER TABLE focus_sessions ADD COLUMN subject TEXT NOT NULL DEFAULT 'General'")
+        if "energy" not in columns:
+            conn.execute("ALTER TABLE focus_sessions ADD COLUMN energy INTEGER")
+        if "blocker" not in columns:
+            conn.execute("ALTER TABLE focus_sessions ADD COLUMN blocker TEXT")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS study_settings (
                 setting_key TEXT PRIMARY KEY,
@@ -160,11 +166,11 @@ def setup_focus_database():
         """)
 
 
-def log_focus(minutes, note, subject="General"):
+def log_focus(minutes, note, subject="General", energy=None, blocker=None):
     with get_connection() as conn:
         conn.execute(
-            "INSERT INTO focus_sessions (session_date, minutes, note, subject) VALUES (?, ?, ?, ?)",
-            (date.today().isoformat(), minutes, note.strip(), subject)
+            "INSERT INTO focus_sessions (session_date, minutes, note, subject, energy, blocker) VALUES (?, ?, ?, ?, ?, ?)",
+            (date.today().isoformat(), minutes, note.strip(), subject, energy, blocker)
         )
 
 
@@ -241,8 +247,9 @@ def render_nexus():
     if exec_ultron and ultron_prompt.strip():
         def _rag_bridge(q: str) -> str:
             try:
-                from rag_engine import answer_with_rag
-                res = answer_with_rag(q)
+                docs_dir = Path(__file__).parent / "study_docs"
+                chunks = st.session_state.get("rag_chunks") or load_documents_from_folder(docs_dir)
+                res = answer_with_citations(q, chunks)
                 return res.get("answer", str(res))
             except Exception as e:
                 return f"RAG lookup fallback: {e}"
@@ -326,11 +333,12 @@ def render_nexus():
                         st.session_state["voice_rag_question"] = intent["question"]
                         def _voice_rag_bridge(q: str) -> str:
                             try:
-                                from rag_engine import answer_with_rag
-                                return answer_with_rag(q).get("answer", "")
+                                docs_dir = Path(__file__).parent / "study_docs"
+                                chunks = st.session_state.get("rag_chunks") or load_documents_from_folder(docs_dir)
+                                return answer_with_citations(q, chunks).get("answer", "")
                             except Exception as e:
                                 return str(e)
-                        v_res = run_ultron_agent(transcript, add_task, _voice_rag_bridge)
+                        v_res = run_ultron_agent(text, add_task, _voice_rag_bridge)
                         st.session_state["ultron_last_result"] = v_res
                         speak_jarvis(v_res["output"])
                         st.toast("U.L.T.R.O.N. executed voice directive!", icon="⚡")
@@ -425,9 +433,9 @@ def render_nexus():
 
     st.markdown("""
     <div class="hud-banner">
-    <div class="hud-tag">J.A.R.V.I.S. MARK IV · LOCAL NEURAL HUD</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="heading">Welcome back, <span class="blue">Builder</span></div>', unsafe_allow_html=True)
-    st.markdown('<div class="sub">Convert your intentions into focused, measurable progress — 100% offline & free.</div>
+      <div class="hud-tag">J.A.R.V.I.S. · LOCAL NEURAL HUD</div>
+      <div class="heading">Welcome back, <span class="blue">Builder</span></div>
+      <div class="sub">Convert your intentions into focused, measurable progress — 100% offline &amp; free.</div>
     </div>
     """, unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
@@ -552,6 +560,21 @@ def render_nexus():
             note = st.text_input("Session note", placeholder="What did you make progress on?")
             if st.form_submit_button("Log completed session", type="primary"):
                 log_focus(minutes, note, subject); st.toast("Focus session saved.", icon="🎯"); st.rerun()
+        st.markdown("#### Quick Smart Log (auto-parsed)")
+        with st.form("smart_focus_log", clear_on_submit=True):
+            raw_log = st.text_input(
+                "Write one natural sentence",
+                placeholder="e.g. Studied DSA recursion 45m, stuck on base case, tired",
+            )
+            if st.form_submit_button("Parse & Log ⚡", type="primary"):
+                if raw_log.strip():
+                    parsed = parse_entry(raw_log.strip())
+                    mins = parsed.duration_min or 25
+                    log_focus(mins, parsed.raw_text, parsed.category.title(), parsed.energy, parsed.blocker)
+                    st.toast(f"Saved {mins}m · {parsed.category} · energy={parsed.energy}", icon="🧠")
+                    st.rerun()
+                else:
+                    st.warning("Type a quick update first.")
         st.metric("Focus logged today", f"{focus_minutes} min")
 
     elif view == "📚 RAG Lab":
@@ -612,6 +635,14 @@ def render_nexus():
         if overdue: st.error("Resolve an overdue high-priority task to restore a healthy queue.")
         elif pending: st.info("Schedule a 25-minute focus session for your highest-priority open task.")
         else: st.success("Your queue is empty—capture your next goal while it is fresh.")
+        st.markdown("### Export Focus Logs (for future ML)")
+        with get_connection() as conn:
+            f_rows = conn.execute("SELECT id, session_date, minutes, subject, energy, blocker, note FROM focus_sessions ORDER BY id DESC").fetchall()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "session_date", "minutes", "subject", "energy", "blocker", "note"])
+        w.writerows(f_rows)
+        st.download_button("Download focus_logs.csv", buf.getvalue(), "focus_logs.csv", "text/csv")
 
     st.divider()
     st.caption("FINOVA INSPIRED · NEXUS PERSONAL INTELLIGENCE · LOCAL-FIRST SQLITE")
